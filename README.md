@@ -4,6 +4,9 @@ A minimal React Native app that shows `react-native-nitro-fetch` failing **every
 
 The same request through React Native's built-in `fetch` works on the same emulator, so the network is fine.
 
+Issue: https://github.com/margelo/react-native-nitro-fetch/issues/367
+Fix: https://github.com/margelo/react-native-nitro-fetch/pull/368
+
 ## Versions
 
 | | |
@@ -73,15 +76,17 @@ The engine is never cached after the failure, so every later request throws agai
 
 HttpEngine exists only when `SDK_INT >= 30 && SdkExtensions.getExtensionVersion(S) >= 7`: Android 14+, or Android 11–13 with recent mainline updates. Android 8–10 never has it.
 
-## Suggested fix
+## Fix
+
+https://github.com/margelo/react-native-nitro-fetch/pull/368 skips disabled providers:
 
 ```diff
 -        providers.forEach { NitroLogger.i("NitroFetch", "Cronet provider: ${it.name} v=${it.version}") }
 -        val nativeProvider = providers.firstOrNull { it.name.contains("Native", ignoreCase = true) }
 +        providers.forEach { NitroLogger.i("NitroFetch", "Cronet provider: ${it.name} enabled=${it.isEnabled} v=${if (it.isEnabled) it.version else "-"}") }
-+        val nativeProvider = providers.firstOrNull { it.isEnabled && it.name == CronetProvider.PROVIDER_NAME_APP_PACKAGED }
++        val nativeProvider = providers.firstOrNull { it.isEnabled && it.name.contains("Native", ignoreCase = true) }
 ```
 
-`HybridNitroCronet.kt` needs the same `isEnabled` check. With this change applied to 1.6.0, an API 30 emulator works and API 37 keeps working, now on the app-packaged Cronet.
+`HybridNitroCronet.kt` gets the same `isEnabled` check. With it applied to 1.11.0, API 30 falls back to `CronetEngine.Builder(app)` and works, and API 37 still uses `HttpEngine-Native-Provider`.
 
 Related: https://github.com/margelo/react-native-nitro-fetch/issues/353, which reports the same provider choice from a security angle.
